@@ -24,6 +24,19 @@ if [ -d ~/.bashrc.d ]; then
 fi
 unset rc
 
+nvim() {
+    rm -f /tmp/nvim_last_dir
+    command nvim "$@"
+    if [ -f /tmp/nvim_last_dir ]; then
+        local target_dir
+        target_dir="$(cat /tmp/nvim_last_dir)"
+        rm -f /tmp/nvim_last_dir
+        if [ -d "$target_dir" ] && [ "$target_dir" != "$PWD" ]; then
+            cd "$target_dir" || return
+        fi
+    fi
+}
+
 eval "$(~/.local/bin/mise activate bash)" # added by https://mise.run/bash
 eval "$(fzf --bash)$"
 eval "$(zoxide init --cmd cd bash)"

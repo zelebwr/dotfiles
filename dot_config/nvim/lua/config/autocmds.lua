@@ -51,26 +51,31 @@ autocmd('BufReadPost', {
 ---4. Close  Utilitiy & Help Buffers with 'q'
 ---------------------------------
 -- Quickly close help, qf, man, and diagnostic windows using just <q>
-autocmd('FileType', {
-    group = augroup('QuickCloseBuffers', { clear = true }),
-    pattern = {
-        'help',
-        'lspinfo',
-        'man',
-        'notify',
-        'qf',
-        'query',
-        'checkhealth',
-        'oil',
-    },
-    callback = function(event)
-        vim.bo[event.buf].buflisted = false
-        vim.keymap.set('n', 'q', '<cmd>close<CR>', {
-            buffer = event.buf,
-            silent = true,
-            desc = 'Close Buffer',
-        })
-    end,
+autocmd("FileType", {
+	group = augroup("QuickCloseBuffers", { clear = true }),
+	pattern = {
+		"help",
+		"qf",
+		"man",
+		"lspinfo",
+		"checkhealth",
+		"trouble",
+		"neotest-summary",
+		"neotest-output",
+		"neotest-output-panel",
+		"dap-float",
+		"notify",
+		"query",
+		"oil",
+	},
+	callback = function(event)
+		vim.bo[event.buf].buflisted = false
+		vim.keymap.set("n", "q", "<cmd>close<CR>", {
+			buffer = event.buf,
+			silent = true,
+			desc = "Close Buffer",
+		})
+	end,
 })
 
 ---------------------------------
@@ -117,37 +122,92 @@ autocmd({ 'FocusGained', 'TermClose', 'TermLeave' }, {
 ---------------------------------
 ---8. Export All  Custom Keymaps with Descriptons to KEYMAPS.md
 ---------------------------------
-vim.api.nvim_create_user_command('ExportKeymaps', function()
-    local modes = { 'n', 'v', 'x', 'i' }
-    local mode_names = { n = 'Normal Mode', v = 'Visual Mode', x = 'Visual Only', i = 'Insert Mode' }
-    local lines = { '# Neovim Keymaps Cheat Sheet', '', 'Auto-generated keymap document.', '' }
+vim.api.nvim_create_user_command("ExportKeymaps", function()
+	local modes = { "n", "v", "x", "i" }
+	local mode_names = { n = "Normal Mode", v = "Visual Mode", x = "Visual Only", i = "Insert Mode" }
+	local lines = { "# Neovim Keymaps Cheat Sheet", "", "Auto-generated keymap document.", "" }
 
-    for _, mode in ipairs(modes) do
-        local maps = vim.keymap.get(mode)
-        local mode_lines = {}
+	for _, mode in ipairs(modes) do
+		local maps = vim.api.nvim_get_keymap(mode)
+		local mode_lines = {}
 
-        for _, map in ipairs(maps) do
-            -- Only document custom mappings tha thave a description string
-            if map.desc and map.desc ~= '' then
-                local lhs = map.lhs:gsub(' ', '<Space>')
-                local rhs = type(map.rhs) == 'string' and map.rhs or '[Lua Function]'
-                table.insert(mode_lines, string.format('| `%s` | %s | `%s` |', lhs, map.desc, rhs))
-            end
-        end
+		for _, map in ipairs(maps) do
+			-- Only document custom mappings tha thave a description string
+			if map.desc and map.desc ~= "" then
+				local lhs = map.lhs:gsub(" ", "<Space>")
+				local rhs = type(map.rhs) == "string" and map.rhs or "[Lua Function]"
+				table.insert(mode_lines, string.format("| `%s` | %s | `%s` |", lhs, map.desc, rhs))
+			end
+		end
 
-        if #mode_lines > 0 then
-            table.insert(lines, '## ' .. mode_names[mode])
-            table.insert(lines, '')
-            table.insert(lines, '| Keybinding | Description | Action |')
-            table.insert(lines, '| :--- | :--- | :--- |')
-            for _, line in ipairs(mode_lines) do
-                table.insert(lines, line)
-            end
-            table.insert(lines, '')
-        end
-    end
+		if #mode_lines > 0 then
+			table.insert(lines, "## " .. mode_names[mode])
+			table.insert(lines, "")
+			table.insert(lines, "| Keybinding | Description | Action |")
+			table.insert(lines, "| :--- | :--- | :--- |")
+			for _, line in ipairs(mode_lines) do
+				table.insert(lines, line)
+			end
+			table.insert(lines, "")
+		end
+	end
 
-    local output_path = vim.fn.stdpath('config') .. '/KEYMAPS.md'
-    vim.fn.writefile(lines, output_path)
-    vim.notify('Exported keymaps to ' .. output_path, vim.log.levels.INFO)
-end, { desc = 'Export keymaps to KEYMAPS.md' })
+	local output_path = vim.fn.stdpath("config") .. "/KEYMAPS.md"
+	vim.fn.writefile(lines, output_path)
+	vim.notify("Exported keymaps to " .. output_path, vim.log.levels.INFO)
+end, { desc = "Export keymaps to KEYMAPS.md" })
+
+---------------------------------
+---9. Save Last Active Directory on Exit
+---------------------------------
+-- Records Oil Directory (or current working directory) for the shell wrapper
+autocmd("VimLeavePre", {
+	group = augroup("SaveLastDir", { clear = true }),
+	callback = function()
+		local ok, oil = pcall(require, "oil")
+		local dir = (ok and oil.get_current_dir()) or vim.fn.getcwd()
+		if dir and dir ~= "" then
+			vim.fn.writefile({ dir }, "/tmp/nvim_last_dir")
+		end
+	end,
+})
+
+---------------------------------
+---10. Read-Only PDF Text Preview & External Viewer
+---------------------------------
+-- Extracts searchable text form PDFs via pdftotext and binds <leader>op for Okular
+autocmd("BufReadCmd", {
+	group = augroup("PdfPreviw", { clear = true }),
+	pattern = "*.pdf",
+	callback = function(event)
+		local file = vim.api.nvim_buf_get_name(event.buf)
+		vim.bo[event.buf].buftype = "nofile"
+		vim.bo[event.buf].swapfile = false
+		vim.bo[event.buf].modifiable = true
+
+		local lines
+		if vim.fn.executable("pdftotext") == 1 then
+			lines = vim.fn.systemlist({ "pdftotext", "-layout", file, "-" })
+		else
+			lines = {
+				"pdftotext not found. INstall poppler-utils first:",
+				"sudo dnf install poppler-utils",
+				"sudo apt install poppler-utils",
+				"",
+				"Press <leader>op to open this PDF externally in Okular.",
+			}
+		end
+
+		vim.api.nvim_buf_set_lines(event.buf, 0, -1, false, lines)
+		vim.bo[event.buf].modifiable = false
+		vim.bo[event.buf].readonly = true
+
+		vim.keymap.set("n", "<leader>op", function()
+			vim.ui.open(file)
+		end, {
+			buffer = event.buf,
+			silent = true,
+			desc = "Open PDF Externally (Okular)",
+		})
+	end,
+})
