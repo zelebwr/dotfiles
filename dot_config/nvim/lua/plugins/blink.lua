@@ -13,7 +13,6 @@ return {
 
         -- Conflict-free triggers to manually open menu / toggle documentation
         ['<C-j>'] = { 'show', 'show_documentation', 'hide_documentation' },
-        ['<C-\\>'] = { 'show', 'show_documentation', 'hide_documentation' },
 
         -- Menu navigation & confirmation
         ['<C-n>'] = { 'select_next', 'fallback' },
