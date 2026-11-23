@@ -37,6 +37,17 @@ nvim() {
     fi
 }
 
+pdfcompress() {
+    if [ -z "$1" ]; then
+        echo "Usage: pdfcompress <input.pdf> [screen|ebook|printer]"
+        return 1
+    fi
+    local quality="${2:-ebook}"
+    local output="${1%.pdf}_compressed.pdf"
+    gs -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dPDFSETTINGS=/"$quality" -dNOPAUSE -dQUIET -dBATCH -sOutputFile="$output" "$1"
+    echo "Saved: $output (Preset: /$quality)"
+}
+
 eval "$(~/.local/bin/mise activate bash)" # added by https://mise.run/bash
 eval "$(fzf --bash)$"
 eval "$(zoxide init --cmd cd bash)"
