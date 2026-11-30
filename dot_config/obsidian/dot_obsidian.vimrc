@@ -63,7 +63,7 @@ exmap openSwitcher obcommand switcher:open
 nmap <Space>ff :openSwitcher<CR>
 
 " <Space>fg -> Global Search (fzf-lua live_grep equivalent)
-exmap globalSearch obcommand omnisearch:show-modal
+exmap globalSearch obcommand app:open-file
 nmap <Space>fg :globalSearch<CR>
 
 " <Space>pv and - -> File Explorer (oil.nvim equivalent)
